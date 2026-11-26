@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>STREET DRIFT LEGENDS 3D — BMW, Ferrari, Bugatti, Lamborghini</title>
+<style>
+  :root {
+    --primary: #00e676;
+    --primary-dark: #00b248;
+    --accent: #ffab00;
+    --blue: #00b0ff;
+    --danger: #ff1744;
+    --bg: #070b14;
+    --panel: rgba(11, 17, 30, 0.9);
+    --border: rgba(255, 255, 255, 0.15);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; touch-action: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); font-family: 'Segoe UI', Roboto, system-ui, sans-serif; color: #fff;
+  }
+  #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1; }
+
+  .screen {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at center, rgba(11, 17, 30, 0.72), rgba(4, 7, 14, 0.94));
+    backdrop-filter: blur(6px); padding: 16px;
+  }
+  .screen.garage-view {
+    background: linear-gradient(180deg, rgba(4,7,14,0.85) 0%, rgba(4,7,14,0.08) 45%, rgba(4,7,14,0.95) 100%);
+    backdrop-filter: none; justify-content: space-between;
+  }
+  .hidden { display: none !important; }
+
+  .badge {
+    background: linear-gradient(90deg, var(--accent), var(--danger));
+    color: #fff; font-weight: 900; font-size: 0.76rem; letter-spacing: 3px;
+    padding: 6px 16px; border-radius: 20px; margin-bottom: 10px; text-transform: uppercase;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 5vw, 3.6rem); margin: 0; font-weight: 900; letter-spacing: 1.5px;
+    background: linear-gradient(135deg, #ffffff 15%, #ffab00 55%, #ff1744 100%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-align: center;
+  }
+  .subtitle { color: #94a3b8; font-size: 0.95rem; margin: 8px 0 22px; text-align: center; }
+
+  .btn {
+    width: min(310px, 86vw); padding: 14px 20px; margin: 6px; border: none; border-radius: 14px;
+    font-size: 1rem; font-weight: 800; cursor: pointer; letter-spacing: 0.5px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #04130a;
+    box-shadow: 0 8px 22px rgba(0, 230, 118, 0.35); transition: transform 0.14s;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: scale(0.96); }
+  .btn.blue { background: linear-gradient(135deg, #00b0ff, #0284c7); color: #fff; box-shadow: 0 8px 22px rgba(0, 176, 255, 0.35); }
+  .btn.gold { background: linear-gradient(135deg, #ffab00, #ff6d00); color: #0b0f19; box-shadow: 0 8px 22px rgba(255, 171, 0, 0.35); }
+  .btn.alt { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid var(--border); box-shadow: none; }
+  .btn.danger { background: linear-gradient(135deg, #ff1744, #b71c1c); color: #fff; box-shadow: 0 8px 22px rgba(255, 23, 68, 0.35); }
+
+  /* GARAGE UI */
+  .garage-top { text-align: center; padding-top: 6px; }
+  .garage-bottom { width: 100%; max-width: 960px; display: flex; flex-direction: column; align-items: center; }
+  .garage-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 18px;
+    padding: 14px 20px; width: min(560px, 95vw); margin-bottom: 10px; backdrop-filter: blur(8px);
+  }
+  .car-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+  .car-title { font-size: 1.25rem; font-weight: 900; }
+  .car-price { color: var(--accent); font-weight: 900; font-size: 1.1rem; }
+  .car-style-tag { font-size: 0.78rem; color: #38bdf8; font-weight: 700; margin-bottom: 8px; }
+  .bar-row { display: flex; align-items: center; gap: 10px; font-size: 0.8rem; color: #cbd5e1; margin: 5px 0; }
+  .bar-row span { width: 84px; }
+  .bar-bg { flex: 1; height: 7px; background: rgba(255,255,255,0.12); border-radius: 6px; overflow: hidden; }
+  .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--danger)); transition: width 0.25s; }
+  .garage-nav { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; z-index: 15; pointer-events: none; }
+  .hud-top {
+    position: absolute; top: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+  }
+  .stats-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 9px 14px; pointer-events: auto; backdrop-filter: blur(8px);
+  }
+  .money-txt { color: var(--primary); font-weight: 900; font-size: 1.15rem; }
+  .mode-txt { color: var(--accent); font-size: 0.82rem; font-weight: 700; margin-top: 2px; }
+  .drift-txt { color: #38bdf8; font-size: 0.85rem; font-weight: 800; margin-top: 2px; }
+
+  .hud-btns { display: flex; gap: 7px; pointer-events: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .hud-btn {
+    height: 44px; padding: 0 13px; border-radius: 12px; border: 1px solid var(--border);
+    background: var(--panel); color: #fff; font-size: 0.9rem; font-weight: 800; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px; backdrop-filter: blur(8px);
+  }
+  .hud-btn:active { transform: scale(0.93); }
+
+  /* RACE BANNER */
+  #race-banner {
+    position: absolute; top: 76px; left: 50%; transform: translateX(-50%);
+    background: var(--panel); border: 2px solid var(--accent);
+    border-radius: 16px; padding: 8px 18px; text-align: center;
+    max-width: min(480px, 92vw); box-shadow: 0 8px 25px rgba(0,0,0,0.5);
+  }
+  #rb-title { font-weight: 900; color: var(--accent); font-size: 0.95rem; }
+  #rb-sub { color: #e2e8f0; font-size: 0.82rem; margin-top: 2px; }
+
+  /* DRIFT POPUP */
+  #drift-banner {
+    position: absolute; top: 138px; left: 50%; transform: translateX(-50%);
+    font-size: 1.4rem; font-weight: 900; color: #ffab00;
+    text-shadow: 0 2px 12px rgba(255, 171, 0, 0.8);
+    opacity: 0; transition: opacity 0.2s;
+  }
+
+  /* BOTTOM SPEEDO & MINIMAP */
+  .hud-bottom {
+    position: absolute; bottom: 12px; left: 12px; right: 12px;
+    display: flex; justify-content: space-between; align-items: flex-end;
+  }
+  #speedo {
+    width: 112px; height: 112px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(15,23,42,0.94), rgba(5,8,15,0.96));
+    border: 3px solid rgba(255, 171, 0, 0.75);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+  }
+  #spd-val { font-size: 2rem; font-weight: 900; line-height: 1; }
+  #spd-lbl { font-size: 0.68rem; color: #94a3b8; margin-top: 3px; font-weight: 700; }
+  #gear-lbl { font-size: 0.8rem; color: var(--primary); font-weight: 900; margin-top: 3px; }
+
+  #minimap-wrap {
+    width: 126px; height: 126px; border-radius: 50%;
+    border: 3px solid var(--blue); background: rgba(7, 11, 20, 0.92);
+    overflow: hidden; box-shadow: 0 8px 25px rgba(0,0,0,0.6);
+  }
+
+  /* TOUCH CONTROLS */
+  #touch-ui {
+    position: fixed; bottom: 136px; left: 0; right: 0; z-index: 16;
+    display: flex; justify-content: space-between; align-items: flex-end;
+    padding: 0 16px; pointer-events: none;
+  }
+  .touch-cluster { display: flex; gap: 11px; pointer-events: auto; align-items: flex-end; }
+  .t-key {
+    width: 66px; height: 66px; border-radius: 50%;
+    background: rgba(255,255,255,0.16); border: 2px solid rgba(255,255,255,0.45);
+    color: #fff; font-size: 1.4rem; font-weight: 900;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+  }
+  .t-key.pressed, .t-key:active { background: rgba(255, 171, 0, 0.55); transform: scale(0.93); }
+  .t-pedal { width: 66px; height: 84px; border-radius: 18px; font-size: 0.82rem; }
+  #t-gas { background: rgba(0, 230, 118, 0.28); border-color: var(--primary); }
+  #t-brk { background: rgba(255, 23, 68, 0.28); border-color: var(--danger); }
+  #t-drift { width: 58px; height: 64px; border-radius: 16px; font-size: 0.78rem; background: rgba(255, 171, 0, 0.28); border-color: var(--accent); }
+
+  #pc-hint {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 15;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 6px 15px; border-radius: 18px; font-size: 0.8rem; color: #cbd5e1;
+    pointer-events: none; white-space: nowrap;
+  }
+
+  .res-card {
+    background: var(--panel); border: 2px solid var(--accent); border-radius: 22px;
+    padding: 24px; width: min(440px, 92vw); text-align: center;
+  }
+
+  #toast {
+    position: fixed; top: 16px; left: 50%; transform: translateX(-50%) translateY(-120px);
+    z-index: 99; background: var(--primary); color: #04130a; font-weight: 900;
+    padding: 10px 22px; border-radius: 28px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+    transition: transform 0.3s; text-align: center; max-width: 90vw;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+  #toast.warn { background: var(--danger); color: #fff; }
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+if (typeof THREE === 'undefined') {
+  document.write('<script src="https://unpkg.com/three@0.128.0/build/three.min.js"><\/script>');
+}
+</script>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="toast">Xabar</div>
+
+<!-- 1. ASOSIY MENYU -->
+<div id="menu-screen" class="screen">
+  <div class="badge">3D Street Racing & Drift</div>
+  <h1>SUPERCAR DRIFT 3D</h1>
+  <div class="subtitle">BMW • Ferrari • Bugatti • Lamborghini • McLaren • Porsche • Nissan GT-R • Supra</div>
+  <button class="btn gold" onclick="startRace()">🏁 POYGA BOSHLASH (1-2-3 O'RIN = PUL)</button>
+  <button class="btn" onclick="startTraining()">🔥 TRENIROVKA (ERKIN DRIFT)</button>
+  <button class="btn blue" onclick="openGarage()">🏎️ GARAJ VA MASHINALAR</button>
+</div>
+
+<!-- 2. GARAJ VA AVTOSALON -->
+<div id="garage-screen" class="screen garage-view hidden">
+  <div class="garage-top">
+    <h1 style="font-size:2rem;">SUPERCAR GARAJ</h1>
+    <div style="color:#cbd5e1;font-size:0.98rem;">Balansingiz: <span id="g-balance" style="color:#00e676;font-weight:900;">$0</span></div>
+  </div>
+  <div class="garage-bottom">
+    <div class="garage-card">
+      <div class="car-header">
+        <div class="car-title" id="g-car-name">Toyota Supra MK4</div>
+        <div class="car-price" id="g-car-price">BEPUL</div>
+      </div>
+      <div class="car-style-tag" id="g-car-style">JDM Drift Coupe • Katta GT qanot va kapot havo kirishlari</div>
+      <div class="bar-row"><span>Maks. Tezlik</span><div class="bar-bg"><div class="bar-fill" id="bar-spd"></div></div></div>
+      <div class="bar-row"><span>Tezlanish</span><div class="bar-bg"><div class="bar-fill" id="bar-acc"></div></div></div>
+      <div class="bar-row"><span>Drift Kuch</span><div class="bar-bg"><div class="bar-fill" id="bar-drf"></div></div></div>
+    </div>
+    <div class="garage-nav">
+      <button class="btn alt" style="width:64px;padding:13px 0;" onclick="cycleGarage(-1)">◀</button>
+      <button class="btn gold" id="g-buy-btn" style="width:220px;" onclick="garageAction()">TANLASH</button>
+      <button class="btn alt" style="width:64px;padding:13px 0;" onclick="cycleGarage(1)">▶</button>
+      <button class="btn danger" style="width:130px;" onclick="closeGarage()">ORQAGA</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. POYGA NATIJASI -->
+<div id="result-screen" class="screen hidden">
+  <div class="res-card">
+    <h1 id="res-place" style="font-size:2.4rem;">1-O'RIN! 🏆</h1>
+    <p id="res-desc" style="color:#cbd5e1;font-size:1rem;margin:12px 0;">Ajoyib poyga! Mukofot hisobingizga o'tkazildi.</p>
+    <div id="res-prize" style="font-size:1.6rem;font-weight:900;color:#00e676;margin-bottom:18px;">+$25,000</div>
+    <button class="btn gold" onclick="startRace()">YANA POYGA</button>
+    <button class="btn blue" onclick="openGarageFromResult()">GARAJGA O'TISH</button>
+    <button class="btn alt" onclick="exitToMenu()">ASOSIY MENYU</button>
+  </div>
+</div>
+
+<!-- 4. O'YIN ICHIDAGI HUD -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="stats-box">
+      <div class="money-txt" id="h-money">$0</div>
+      <div class="mode-txt" id="h-car">Toyota Supra MK4</div>
+      <div class="drift-txt" id="h-drift">Balans: $0 | Drift Pul: +$0</div>
+    </div>
+    <div class="hud-btns">
+      <button class="hud-btn" onclick="switchCamera()">📷 KAMERA</button>
+      <button class="hud-btn" onclick="openGarageFromHud()">🏎️ GARAJ</button>
+      <button class="hud-btn" onclick="exitToMenu()">🏠 MENYU</button>
+    </div>
+  </div>
+
+  <div id="race-banner">
+    <div id="rb-title">POYGA: 1 / 4-O'RIN</div>
+    <div id="rb-sub">Yashil halqalar (Checkpoint) orqali finishga birinchi bo'lib yeting!</div>
+  </div>
+
+  <div id="drift-banner">DRIFT +$5</div>
+
+  <div class="hud-bottom">
+    <div id="speedo">
+      <div id="spd-val">0</div>
+      <div id="spd-lbl">KM/SOAT</div>
+      <div id="gear-lbl">D</div>
+    </div>
+    <div id="minimap-wrap">
+      <canvas id="minimap" width="126" height="126"></canvas>
+    </div>
+  </div>
+</div>
+
+<!-- 5. TELEFON VA PLANSHET UCHUN SENSOR TUGMALAR -->
+<div id="touch-ui" class="hidden">
+  <div class="touch-cluster">
+    <div class="t-key" id="t-left">◀</div>
+    <div class="t-key" id="t-right">▶</div>
+  </div>
+  <div class="touch-cluster">
+    <div class="t-key" id="t-drift">DRIFT</div>
+    <div class="t-key t-pedal" id="t-brk">TORM</div>
+    <div class="t-key t-pedal" id="t-gas">GAZ</div>
+  </div>
+</div>
+
+<div id="pc-hint" class="hidden">Noutbuk: W A S D / Strelkalar • Space: Drift (Qo'l tormozi) • C: Kamera (Salon / Orqa)</div>
+
+<script>
+// ==================== SAQLANGAN MA'LUMOTLAR VA 9 TA MASHINA (NARXIGA QARAB TEZLASHADI) ====================
+const SAVE_KEY = 'supercar_drift_legends_v4';
+const state = {
+  money: 0,
+  selectedCar: 0,
+  ownedCars: [0]
+};
+
+// Narx qanchalik baland bo'lsa, mashina tezligi va tezlanishi shunchalik oshib boradi!
+const CARS = [
+  {
+    name: "Toyota Supra MK4",
+    styleDesc: "JDM Drift Legend • Qora sport kapot va baland GT-Wing spoyler",
+    bodyType: "supra",
+    price: 0, color: 0xf97316, accent: 0x0f172a,
+    maxSpd: 0.95, accel: 0.028, driftGrip: 0.93, stats: { spd: 55, acc: 60, drf: 88 }
+  },
+  {
+    name: "Nissan GT-R R35 Nismo",
+    styleDesc: "Godzilla AWD Coupe • Qizil Nismo chiziqlari va 4 ta dumaloq stop-fara",
+    bodyType: "gtr",
+    price: 20000, color: 0xf1f5f9, accent: 0xff1744,
+    maxSpd: 1.03, accel: 0.032, driftGrip: 0.94, stats: { spd: 66, acc: 68, drf: 86 }
+  },
+  {
+    name: "BMW M5 CS Competition",
+    styleDesc: "4-Eshikli Sport Sedan • Ikkita M-panjara (Kidney Grille) va oltin disklar",
+    bodyType: "bmw",
+    price: 35000, color: 0x065f46, accent: 0xfacc15,
+    maxSpd: 1.10, accel: 0.036, driftGrip: 0.92, stats: { spd: 72, acc: 74, drf: 94 }
+  },
+  {
+    name: "Porsche 911 GT3 RS",
+    styleDesc: "Track Coupe • Dumaloq Porsche faralar va Swan-Neck ulkan poyga qanoti",
+    bodyType: "porsche",
+    price: 55000, color: 0x0284c7, accent: 0x0f172a,
+    maxSpd: 1.18, accel: 0.040, driftGrip: 0.95, stats: { spd: 79, acc: 80, drf: 89 }
+  },
+  {
+    name: "McLaren 720S Spider",
+    styleDesc: "Aerodinamik Supercar • Chuqur ko'z-kosali LED faralar va yuqori tutun quvurlari",
+    bodyType: "mclaren",
+    price: 80000, color: 0xfacc15, accent: 0x111827,
+    maxSpd: 1.25, accel: 0.044, driftGrip: 0.94, stats: { spd: 84, acc: 85, drf: 90 }
+  },
+  {
+    name: "Ferrari SF90 Stradale",
+    styleDesc: "Italian V8 Hybrid • O'tkir F1 burun qismi, qora tom va 4 ta markaziy glushitel",
+    bodyType: "ferrari",
+    price: 115000, color: 0xdc2626, accent: 0x090d16,
+    maxSpd: 1.33, accel: 0.048, driftGrip: 0.94, stats: { spd: 90, acc: 90, drf: 92 }
+  },
+  {
+    name: "Lamborghini Aventador SVJ",
+    styleDesc: "V12 Wedge Hypercar • Juda past va keng uchli tumshuq, yon havo yutgichlar",
+    bodyType: "lambo",
+    price: 155000, color: 0x65a30d, accent: 0x0f172a,
+    maxSpd: 1.41, accel: 0.052, driftGrip: 0.93, stats: { spd: 94, acc: 94, drf: 95 }
+  },
+  {
+    name: "Koenigsegg Jesko Absolut",
+    styleDesc: "Megacar • Samolyot quyrug'iga o'xshash ikkita vertikal stabilizator qanot",
+    bodyType: "jesko",
+    price: 210000, color: 0xf8fafc, accent: 0x00e676,
+    maxSpd: 1.50, accel: 0.056, driftGrip: 0.94, stats: { spd: 97, acc: 96, drf: 93 }
+  },
+  {
+    name: "Bugatti Chiron Super Sport",
+    styleDesc: "W16 Quad-Turbo • Mashhur taqa (Horseshoe) panjara va C-shaklidagi yon yoy",
+    bodyType: "bugatti",
+    price: 280000, color: 0x1d4ed8, accent: 0x090d16,
+    maxSpd: 1.62, accel: 0.062, driftGrip: 0.95, stats: { spd: 100, acc: 100, drf: 96 }
+  }
+];
+
+try {
+  const saved = localStorage.getItem(SAVE_KEY);
+  if (saved) Object.assign(state, JSON.parse(saved));
+} catch (e) {}
+function saveGame() {
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+let toastTimer;
+function showToast(msg, warn = false) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = warn ? 'show warn' : 'show';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = warn ? 'warn' : ''; }, 2400);
+}
+
+// ==================== THREE.JS SAHNA VA YORITISH ====================
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.8));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f172a);
+scene.fog = new THREE.FogExp2(0x0f172a, 0.003);
+
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.15, 750);
+
+const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 0.95);
+scene.add(hemi);
+const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+dirLight.position.set(120, 220, 100);
+scene.add(dirLight);
+
+// ==================== TUNGI NEON POYGA SHAHRI ====================
+const ROADS = [-360, -240, -120, 0, 120, 240, 360];
+function buildCity() {
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(1000, 1000),
+    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 })
+  );
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.75 });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+
+  ROADS.forEach(p => {
+    const rv = new THREE.Mesh(new THREE.PlaneGeometry(24, 820), roadMat);
+    rv.rotation.x = -Math.PI / 2; rv.position.set(p, 0.03, 0);
+    const rh = new THREE.Mesh(new THREE.PlaneGeometry(820, 24), roadMat);
+    rh.rotation.x = -Math.PI / 2; rh.position.set(0, 0.035, p);
+    scene.add(rv, rh);
+
+    for (let d = -380; d <= 380; d += 24) {
+      const lv = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 10), lineMat);
+      lv.rotation.x = -Math.PI / 2; lv.position.set(p, 0.05, d);
+      const lh = new THREE.Mesh(new THREE.PlaneGeometry(10, 0.4), lineMat);
+      lh.rotation.x = -Math.PI / 2; lh.position.set(d, 0.05, p);
+      scene.add(lv, lh);
+    }
+  });
+
+  const neonColors = [0x00e676, 0x00b0ff, 0xffab00, 0xff1744, 0xa855f7];
+  const bMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.5, metalness: 0.4 });
+
+  for (let i = 0; i < ROADS.length - 1; i++) {
+    for (let j = 0; j < ROADS.length - 1; j++) {
+      const cx = (ROADS[i] + ROADS[i + 1]) / 2;
+      const cz = (ROADS[j] + ROADS[j + 1]) / 2;
+      if (cx === 60 && cz === 60) continue;
+
+      const h = 24 + ((i * 13 + j * 17) % 48);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(74, h, 74), bMat);
+      b.position.set(cx, h / 2, cz);
+      scene.add(b);
+
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(75, 0.8, 75),
+        new THREE.MeshBasicMaterial({ color: neonColors[(i + j) % neonColors.length] })
+      );
+      strip.position.set(cx, h - 2, cz);
+      scene.add(strip);
+    }
+  }
+}
+
+// ==================== 3D KUZOV KONSTRUKTORI ====================
+function createSupercarMesh(carCfg) {
+  const car = new THREE.Group();
+  const type = carCfg.bodyType || 'supra';
+
+  const bodyMat = new THREE.MeshStandardMaterial({ color: carCfg.color, metalness: 0.75, roughness: 0.18 });
+  const accentMat = new THREE.MeshStandardMaterial({ color: carCfg.accent || 0x0f172a, metalness: 0.65, roughness: 0.25 });
+  const carbonMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.4, metalness: 0.5 });
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x020617, transparent: true, opacity: 0.72, metalness: 0.92 });
+  const hlMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
+  const tlMat = new THREE.MeshBasicMaterial({ color: 0x991b1b });
+
+  let width = 2.06, length = 4.65, bodyH = 0.54, cabW = 1.64, cabH = 0.50, cabL = 2.15, cabZ = -0.15;
+  let rimColor = 0xfacc15;
+
+  if (type === 'bmw') {
+    width = 2.12; length = 4.92; bodyH = 0.62; cabW = 1.76; cabH = 0.58; cabL = 2.65; cabZ = -0.15;
+    rimColor = 0xf59e0b;
+  } else if (type === 'gtr') {
+    width = 2.12; length = 4.72; bodyH = 0.58; cabW = 1.68; cabH = 0.52; cabL = 2.25; cabZ = -0.15;
+    rimColor = 0x1e293b;
+  } else if (type === 'porsche') {
+    width = 2.05; length = 4.55; bodyH = 0.50; cabW = 1.56; cabH = 0.52; cabL = 2.15; cabZ = -0.22;
+    rimColor = 0x94a3b8;
+  } else if (type === 'lambo') {
+    width = 2.22; length = 4.78; bodyH = 0.42; cabW = 1.64; cabH = 0.42; cabL = 2.15; cabZ = 0.05;
+    rimColor = 0x111827;
+  } else if (type === 'ferrari') {
+    width = 2.16; length = 4.70; bodyH = 0.45; cabW = 1.60; cabH = 0.45; cabL = 2.10; cabZ = 0.0;
+    rimColor = 0xe2e8f0;
+  } else if (type === 'mclaren') {
+    width = 2.14; length = 4.60; bodyH = 0.45; cabW = 1.56; cabH = 0.46; cabL = 2.05; cabZ = 0.05;
+    rimColor = 0x334155;
+  } else if (type === 'jesko') {
+    width = 2.18; length = 4.88; bodyH = 0.44; cabW = 1.54; cabH = 0.45; cabL = 2.0; cabZ = 0.1;
+    rimColor = 0x00e676;
+  } else if (type === 'bugatti') {
+    width = 2.24; length = 4.74; bodyH = 0.52; cabW = 1.68; cabH = 0.48; cabL = 2.25; cabZ = -0.05;
+    rimColor = 0x38bdf8;
+  }
+
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(width, bodyH, length), bodyMat);
+  chassis.position.y = 0.25 + bodyH / 2;
+  car.add(chassis);
+
+  const splitter = new THREE.Mesh(new THREE.BoxGeometry(width + 0.08, 0.12, 0.42), carbonMat);
+  splitter.position.set(0, 0.28, length / 2 + 0.08);
+  const diffuser = new THREE.Mesh(new THREE.BoxGeometry(width + 0.04, 0.18, 0.35), carbonMat);
+  diffuser.position.set(0, 0.32, -length / 2 - 0.05);
+  car.add(splitter, diffuser);
+
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(cabW, cabH, cabL), glassMat);
+  cabin.position.set(0, 0.25 + bodyH + cabH / 2 - 0.03, cabZ);
+  const roofMat = (type === 'ferrari' || type === 'lambo' || type === 'mclaren') ? carbonMat : bodyMat;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.1, 0.07, cabL - 0.32), roofMat);
+  roof.position.set(0, 0.25 + bodyH + cabH - 0.01, cabZ - 0.04);
+  car.add(cabin, roof);
+
+  if (type === 'bmw') {
+    const kidneyL = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.08), carbonMat);
+    kidneyL.position.set(-0.24, 0.56, length / 2 + 0.02);
+    const kidneyR = kidneyL.clone(); kidneyR.position.x = 0.24;
+    const goldTrimL = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.28, 0.06), accentMat);
+    goldTrimL.position.set(-0.24, 0.56, length / 2 + 0.01);
+    const goldTrimR = goldTrimL.clone(); goldTrimR.position.x = 0.24;
+
+    const bmwHlMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    [-0.78, 0.78].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.08), bmwHlMat);
+      hl.position.set(lx, 0.62, length / 2 + 0.01);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 0.08), tlMat);
+      tl.position.set(lx, 0.68, -length / 2 - 0.01);
+      car.add(hl, tl);
+    });
+    const lip = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.08, 0.22), carbonMat);
+    lip.position.set(0, 0.25 + bodyH + 0.04, -length / 2 + 0.12);
+    car.add(goldTrimL, goldTrimR, kidneyL, kidneyR, lip);
+
+  } else if (type === 'bugatti') {
+    const horseshoe = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 16), carbonMat);
+    horseshoe.rotation.x = Math.PI / 2;
+    horseshoe.position.set(0, 0.52, length / 2 + 0.02);
+    const hsRing = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.03, 8, 20), new THREE.MeshBasicMaterial({ color: 0xe2e8f0 }));
+    hsRing.position.set(0, 0.52, length / 2 + 0.06);
+
+    [-width / 2 - 0.01, width / 2 + 0.01].forEach(sx => {
+      const cArc = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 8, 20, Math.PI), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+      cArc.rotation.y = Math.PI / 2;
+      cArc.position.set(sx, 0.72, -0.05);
+      car.add(cArc);
+    });
+
+    [-0.75, 0.75].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.09, 0.08), hlMat);
+      hl.position.set(lx, 0.58, length / 2 + 0.01);
+      car.add(hl);
+    });
+    const rearBar = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 0.08), tlMat);
+    rearBar.position.set(0, 0.62, -length / 2 - 0.01);
+    car.add(horseshoe, hsRing, rearBar);
+
+  } else if (type === 'lambo') {
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.24, 0.85), bodyMat);
+    nose.rotation.x = 0.18;
+    nose.position.set(0, 0.44, length / 2 - 0.2);
+
+    [-width / 2 - 0.03, width / 2 + 0.03].forEach(sx => {
+      const intake = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 1.05), carbonMat);
+      intake.position.set(sx, 0.52, -0.45);
+      car.add(intake);
+    });
+
+    [-0.80, 0.80].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.12), hlMat);
+      hl.rotation.y = lx > 0 ? -0.3 : 0.3;
+      hl.position.set(lx, 0.52, length / 2 - 0.05);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.10, 0.08), tlMat);
+      tl.position.set(lx, 0.56, -length / 2 - 0.01);
+      car.add(hl, tl);
+    });
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.08, 0.38), carbonMat);
+    wing.position.set(0, 1.08, -length / 2 + 0.18);
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.25), carbonMat);
+    l1.position.set(-0.68, 0.86, -length / 2 + 0.18);
+    const l2 = l1.clone(); l2.position.x = 0.68;
+    car.add(nose, wing, l1, l2);
+
+  } else if (type === 'ferrari') {
+    const f1Nose = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.24, 0.7), bodyMat);
+    f1Nose.rotation.x = 0.14;
+    f1Nose.position.set(0, 0.46, length / 2 - 0.15);
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.02, length - 0.4), accentMat);
+    stripe.position.set(0, 0.25 + bodyH + 0.01, 0);
+
+    [-0.76, 0.76].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, 0.1), hlMat);
+      hl.position.set(lx, 0.54, length / 2 - 0.02);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.08), tlMat);
+      tl.position.set(lx, 0.58, -length / 2 - 0.01);
+      car.add(hl, tl);
+    });
+    car.add(f1Nose, stripe);
+
+  } else if (type === 'porsche') {
+    [-0.74, 0.74].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 16), hlMat);
+      hl.rotation.x = Math.PI / 2;
+      hl.position.set(lx, 0.60, length / 2);
+      car.add(hl);
+    });
+    const rearBar = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.08, 0.08), tlMat);
+    rearBar.position.set(0, 0.62, -length / 2 - 0.01);
+
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.08, 0.36), carbonMat);
+    wing.position.set(0, 1.24, -length / 2 + 0.15);
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.52, 0.22), carbonMat);
+    l1.position.set(-0.55, 0.96, -length / 2 + 0.15);
+    const l2 = l1.clone(); l2.position.x = 0.55;
+    car.add(rearBar, wing, l1, l2);
+
+  } else if (type === 'jesko') {
+    const finL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.85), carbonMat);
+    finL.position.set(-0.58, 1.02, -length / 2 + 0.45);
+    const finR = finL.clone(); finR.position.x = 0.58;
+
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.02, length - 0.3), accentMat);
+    stripe.position.set(0, 0.25 + bodyH + 0.01, 0);
+
+    [-0.78, 0.78].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.1), hlMat);
+      hl.position.set(lx, 0.54, length / 2);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.10, 0.08), tlMat);
+      tl.position.set(lx, 0.56, -length / 2 - 0.01);
+      car.add(hl, tl);
+    });
+    car.add(finL, finR, stripe);
+
+  } else if (type === 'gtr') {
+    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.32, 0.08), carbonMat);
+    grille.position.set(0, 0.52, length / 2 + 0.01);
+
+    [-0.78, 0.78].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.08), hlMat);
+      hl.position.set(lx, 0.64, length / 2 + 0.01);
+      car.add(hl);
+    });
+    [-0.78, -0.46, 0.46, 0.78].forEach(tx => {
+      const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 16), tlMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(tx, 0.66, -length / 2 - 0.01);
+      car.add(ring);
+    });
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.08, 0.32), carbonMat);
+    wing.position.set(0, 1.12, -length / 2 + 0.2);
+    const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.2), carbonMat);
+    l1.position.set(-0.65, 0.94, -length / 2 + 0.2);
+    const l2 = l1.clone(); l2.position.x = 0.65;
+    car.add(grille, wing, l1, l2);
+
+  } else {
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.03, 1.25), accentMat);
+    hood.position.set(0, 0.25 + bodyH + 0.01, length / 2 - 0.85);
+
+    [-0.74, 0.74].forEach(lx => {
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.11, 0.08), hlMat);
+      hl.position.set(lx, 0.58, length / 2 + 0.01);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.12, 0.08), tlMat);
+      tl.position.set(lx, 0.60, -length / 2 - 0.01);
+      car.add(hl, tl);
+    });
+
+    if (type === 'supra') {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.08, 0.34), bodyMat);
+      wing.position.set(0, 1.18, -length / 2 + 0.22);
+      const l1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.40, 0.22), bodyMat);
+      l1.position.set(-0.68, 0.96, -length / 2 + 0.22);
+      const l2 = l1.clone(); l2.position.x = 0.68;
+      car.add(wing, l1, l2);
+    }
+    car.add(hood);
+  }
+
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(cabW - 0.14, 0.22, 0.42), carbonMat);
+  dash.position.set(0, 0.25 + bodyH + 0.06, cabZ + cabL / 2 - 0.25);
+  const screen = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.15, 0.04), new THREE.MeshBasicMaterial({ color: 0x00e676 }));
+  screen.position.set(0, 0.25 + bodyH + 0.22, cabZ + cabL / 2 - 0.42);
+  const steer = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.028, 8, 18), carbonMat);
+  steer.position.set(-0.36, 0.25 + bodyH + 0.22, cabZ + cabL / 2 - 0.48);
+  steer.rotation.x = -Math.PI / 3.2;
+  car.add(dash, screen, steer);
+  car.userData.steer = steer;
+  car.userData.tlMat = tlMat;
+  car.userData.eyeY = 0.25 + bodyH + cabH * 0.68;
+
+  const wheels = [];
+  const tireMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.85 });
+  const rimMat = new THREE.MeshStandardMaterial({ color: rimColor, metalness: 0.85, roughness: 0.2 });
+  const wx = width / 2 + 0.02;
+  const wz = length / 2 - 0.78;
+  [[-wx, 0.38, wz], [wx, 0.38, wz], [-wx, 0.38, -wz], [wx, 0.38, -wz]].forEach(p => {
+    const wg = new THREE.Group();
+    wg.position.set(...p);
+    const tire = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.32, 18), tireMat);
+    tire.rotation.z = Math.PI / 2;
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.34, 12), rimMat);
+    rim.rotation.z = Math.PI / 2;
+    wg.add(tire, rim);
+    car.add(wg);
+    wheels.push(wg);
+  });
+  car.userData.wheels = wheels;
+  return car;
+}
+
+// ==================== DRIFT TUTUN ZARRALARI ====================
+const smokes = [];
+const smokeGeo = new THREE.SphereGeometry(0.32, 6, 6);
+const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.45 });
+
+function spawnSmoke(x, z) {
+  const m = new THREE.Mesh(smokeGeo, smokeMat.clone());
+  m.position.set(x + (Math.random() - 0.5) * 0.6, 0.22, z + (Math.random() - 0.5) * 0.6);
+  scene.add(m);
+  smokes.push({ mesh: m, life: 1.0 });
+}
+
+function updateSmokes(dt) {
+  for (let i = smokes.length - 1; i >= 0; i--) {
+    const s = smokes[i];
+    s.life -= dt * 1.8;
+    s.mesh.position.y += dt * 1.2;
+    s.mesh.scale.addScalar(dt * 2.2);
+    s.mesh.material.opacity = Math.max(0, s.life * 0.45);
+    if (s.life <= 0) {
+      scene.remove(s.mesh);
+      smokes.splice(i, 1);
+    }
+  }
+}
+
+// ==================== POYGA CHECKPOINTLARI VA RAQIBLAR (SEKINROQ: 0.9 - 1.05) ====================
+const TRACK_POINTS = [
+  { x: 0, z: 120 },
+  { x: 0, z: 240 },
+  { x: 240, z: 240 },
+  { x: 240, z: 0 },
+  { x: 240, z: -240 },
+  { x: -120, z: -240 },
+  { x: -120, z: 0 },
+  { x: 0, z: 0 }
+];
+
+let cpRing, cpBeam;
+const rivals = [];
+
+function initRaceObjects() {
+  cpRing = new THREE.Mesh(
+    new THREE.TorusGeometry(6.5, 0.45, 12, 32),
+    new THREE.MeshBasicMaterial({ color: 0x00e676 })
+  );
+  cpBeam = new THREE.Mesh(
+    new THREE.CylinderGeometry(5.5, 5.5, 22, 16, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0x00e676, transparent: true, opacity: 0.25, side: THREE.DoubleSide })
+  );
+  scene.add(cpRing, cpBeam);
+}
+
+function setupRivals() {
+  rivals.forEach(r => scene.remove(r.mesh));
+  rivals.length = 0;
+
+  // Raqiblar endi o'yinchidan biroz sekinroq (0.9 - 1.05 oralig'ida, o'yinchi mashinasidan 1-2 daraja pastroq)
+  const rivalConfigs = [
+    { name: "Ferrari SF90", bodyType: "ferrari", color: 0xdc2626, accent: 0x090d16, maxSpd: 0.90, accel: 0.028, laneX: -5.2, startZ: 8 },
+    { name: "Lamborghini SVJ", bodyType: "lambo", color: 0x65a30d, accent: 0x0f172a, maxSpd: 0.96, accel: 0.030, laneX: 5.2, startZ: 12 },
+    { name: "Bugatti Chiron", bodyType: "bugatti", color: 0x1d4ed8, accent: 0x090d16, maxSpd: 1.02, accel: 0.033, laneX: -2.4, startZ: 16 }
+  ];
+
+  rivalConfigs.forEach(rc => {
+    const mesh = createSupercarMesh(rc);
+    mesh.position.set(rc.laneX, 0, rc.startZ);
+    scene.add(mesh);
+    rivals.push({
+      mesh,
+      name: rc.name,
+      x: rc.laneX,
+      z: rc.startZ,
+      spd: 0,
+      maxSpd: rc.maxSpd,
+      accel: rc.accel,
+      angle: 0,
+      cp: 0,
+      laneOffset: rc.laneX,
+      finished: false
+    });
+  });
+}
+
+// ==================== O'YINCHI FIZIKASI VA DRIFT PUL TIZIMI ====================
+let mode = 'menu';
+let playerMesh, garageMesh;
+let garageIdx = state.selectedCar;
+
+const player = {
+  x: 0, z: 0, vx: 0, vz: 0,
+  angle: 0, camMode: 0,
+  cp: 0, driftScore: 0, driftCashAccum: 0
+};
+
+function spawnPlayer() {
+  if (playerMesh) scene.remove(playerMesh);
+  const cfg = CARS[state.selectedCar];
+  playerMesh = createSupercarMesh(cfg);
+  scene.add(playerMesh);
+  document.getElementById('h-car').textContent = cfg.name;
+}
+
+const keys = { up: false, down: false, left: false, right: false, drift: false };
+window.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'ArrowUp' || k === 'w') keys.up = true;
+  if (e.key === 'ArrowDown' || k === 's') keys.down = true;
+  if (e.key === 'ArrowLeft' || k === 'a') keys.left = true;
+  if (e.key === 'ArrowRight' || k === 'd') keys.right = true;
+  if (e.code === 'Space') { e.preventDefault(); keys.drift = true; }
+  if (k === 'c' && (mode === 'race' || mode === 'train')) switchCamera();
+});
+window.addEventListener('keyup', e => {
+  const k = e.key.toLowerCase();
+  if (e.key === 'ArrowUp' || k === 'w') keys.up = false;
+  if (e.key === 'ArrowDown' || k === 's') keys.down = false;
+  if (e.key === 'ArrowLeft' || k === 'a') keys.left = false;
+  if (e.key === 'ArrowRight' || k === 'd') keys.right = false;
+  if (e.code === 'Space') keys.drift = false;
+});
+
+function bindTouch(id, key) {
+  const el = document.getElementById(id);
+  const on = e => { e.preventDefault(); keys[key] = true; el.classList.add('pressed'); };
+  const off = e => { e.preventDefault(); keys[key] = false; el.classList.remove('pressed'); };
+  el.addEventListener('touchstart', on, { passive: false });
+  el.addEventListener('touchend', off, { passive: false });
+  el.addEventListener('mousedown', on);
+  el.addEventListener('mouseup', off);
+  el.addEventListener('mouseleave', off);
+}
+bindTouch('t-left', 'left');
+bindTouch('t-right', 'right');
+bindTouch('t-gas', 'up');
+bindTouch('t-brk', 'down');
+bindTouch('t-drift', 'drift');
+
+function updatePhysics(dt) {
+  const cfg = CARS[state.selectedCar];
+  const fx = Math.sin(player.angle);
+  const fz = Math.cos(player.angle);
+
+  if (keys.up) {
+    player.vx += fx * cfg.accel;
+    player.vz += fz * cfg.accel;
+  }
+  if (keys.down) {
+    player.vx -= fx * cfg.accel * 0.75;
+    player.vz -= fz * cfg.accel * 0.75;
+  }
+
+  let spd = Math.hypot(player.vx, player.vz);
+  if (spd > cfg.maxSpd) {
+    player.vx = (player.vx / spd) * cfg.maxSpd;
+    player.vz = (player.vz / spd) * cfg.maxSpd;
+    spd = cfg.maxSpd;
+  }
+
+  const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  if (spd > 0.03) {
+    const turnRate = keys.drift ? 0.056 : 0.038;
+    player.angle += steerInput * turnRate * Math.min(1, spd * 2.2);
+  }
+
+  const nfx = Math.sin(player.angle);
+  const nfz = Math.cos(player.angle);
+  const rx = Math.cos(player.angle);
+  const rz = -Math.sin(player.angle);
+
+  let forwardSpd = player.vx * nfx + player.vz * nfz;
+  let lateralSpd = player.vx * rx + player.vz * rz;
+
+  const grip = keys.drift ? 0.978 : cfg.driftGrip;
+  lateralSpd *= grip;
+  forwardSpd *= keys.up ? 0.992 : 0.972;
+
+  player.vx = nfx * forwardSpd + rx * lateralSpd;
+  player.vz = nfz * forwardSpd + rz * lateralSpd;
+
+  // Drift qilganda har bir sekund uchun kichik pul (dollar) qo'shib borish tizimi
+  const driftBanner = document.getElementById('drift-banner');
+  if (Math.abs(lateralSpd) > 0.22 && spd > 0.35) {
+    const pts = Math.round(Math.abs(lateralSpd) * 16);
+    player.driftScore += pts;
+    
+    // Har bir drift uchun kichik pul qo'shiladi ($1 - $3 atrofida)
+    const cashEarned = Math.max(1, Math.round(Math.abs(lateralSpd) * 1.5));
+    player.driftCashAccum += cashEarned;
+    state.money += cashEarned;
+    saveGame();
+
+    document.getElementById('h-drift').textContent = `Balans: $${state.money.toLocaleString()} | Drift Pul: +$${player.driftCashAccum}`;
+    driftBanner.textContent = `🔥 DRIFT +$${cashEarned}`;
+    driftBanner.style.opacity = '1';
+    document.getElementById('h-money').textContent = `$${state.money.toLocaleString()}`;
+
+    spawnSmoke(player.x - nfx * 1.6, player.z - nfz * 1.6);
+  } else {
+    driftBanner.style.opacity = '0';
+  }
+
+  const nx = player.x + player.vx;
+  const nz = player.z + player.vz;
+  let hit = false;
+  for (let i = 0; i < ROADS.length - 1; i++) {
+    for (let j = 0; j < ROADS.length - 1; j++) {
+      const cx = (ROADS[i] + ROADS[i + 1]) / 2;
+      const cz = (ROADS[j] + ROADS[j + 1]) / 2;
+      if (cx === 60 && cz === 60) continue;
+      if (Math.abs(nx - cx) < 39.2 && Math.abs(nz - cz) < 39.2) {
+        hit = true; break;
+      }
+    }
+  }
+  if (hit) {
+    player.vx *= -0.35;
+    player.vz *= -0.35;
+  } else {
+    player.x = Math.max(-390, Math.min(390, nx));
+    player.z = Math.max(-390, Math.min(390, nz));
+  }
+
+  playerMesh.position.set(player.x, 0, player.z);
+  playerMesh.rotation.y = player.angle;
+  if (playerMesh.userData.tlMat) {
+    playerMesh.userData.tlMat.color.setHex((keys.down || keys.drift) ? 0xff1744 : 0x7f1d1d);
+  }
+  if (playerMesh.userData.steer) {
+    playerMesh.userData.steer.rotation.z = steerInput * 0.65;
+  }
+  if (playerMesh.userData.wheels) {
+    playerMesh.userData.wheels.forEach((w, idx) => {
+      w.children[0].rotation.x += spd * 0.85;
+      if (idx < 2) w.rotation.y = steerInput * 0.38;
+    });
+  }
+
+  if (player.camMode === 0) {
+    const cx = player.x - nfx * 8.6;
+    const cz = player.z - nfz * 8.6;
+    camera.position.lerp(new THREE.Vector3(cx, 3.6, cz), 0.16);
+    camera.lookAt(player.x + nfx * 5, 1.2, player.z + nfz * 5);
+  } else {
+    const eyeY = playerMesh.userData.eyeY || 1.32;
+    const ex = player.x - Math.cos(player.angle) * 0.36 + nfx * 0.14;
+    const ez = player.z + Math.sin(player.angle) * 0.36 + nfz * 0.14;
+    camera.position.set(ex, eyeY, ez);
+    camera.lookAt(ex + nfx * 22, eyeY - 0.14, ez + nfz * 22);
+  }
+
+  const kmh = Math.round(spd * 185);
+  document.getElementById('spd-val').textContent = kmh;
+  document.getElementById('gear-lbl').textContent = keys.drift ? 'DRIFT' : (forwardSpd < -0.05 ? 'R' : 'D');
+}
+
+// ==================== POYGA VA RAqIBLAR ====================
+function updateRaceLoop() {
+  const target = TRACK_POINTS[player.cp];
+  cpRing.position.set(target.x, 4.5, target.z);
+  cpRing.rotation.y += 0.04;
+  cpBeam.position.set(target.x, 11, target.z);
+
+  const isFinish = player.cp === TRACK_POINTS.length - 1;
+  cpRing.material.color.setHex(isFinish ? 0xffab00 : 0x00e676);
+  cpBeam.material.color.setHex(isFinish ? 0xffab00 : 0x00e676);
+
+  rivals.forEach(r => {
+    const rt = TRACK_POINTS[r.cp];
+    const tx = rt.x + (r.cp < TRACK_POINTS.length - 1 ? r.laneOffset * 0.45 : 0);
+    const tz = rt.z + (r.cp < TRACK_POINTS.length - 1 ? r.laneOffset * 0.45 : 0);
+
+    const dx = tx - r.x;
+    const dz = tz - r.z;
+    const dist = Math.hypot(dx, dz);
+
+    const desiredAngle = Math.atan2(dx, dz);
+    let diff = desiredAngle - r.angle;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    r.angle += diff * 0.12;
+
+    const targetSpd = Math.abs(diff) > 0.45 ? r.maxSpd * 0.65 : r.maxSpd;
+    r.spd += (targetSpd - r.spd) * 0.05;
+
+    r.x += Math.sin(r.angle) * r.spd;
+    r.z += Math.cos(r.angle) * r.spd;
+
+    r.mesh.position.set(r.x, 0, r.z);
+    r.mesh.rotation.y = r.angle;
+
+    if (r.mesh.userData.wheels) {
+      r.mesh.userData.wheels.forEach((w, idx) => {
+        w.children[0].rotation.x += r.spd * 0.85;
+        if (idx < 2) w.rotation.y = Math.max(-0.4, Math.min(0.4, diff));
+      });
+    }
+
+    if (dist < 13) {
+      if (r.cp < TRACK_POINTS.length - 1) {
+        r.cp++;
+      } else {
+        r.finished = true;
+      }
+    }
+  });
+
+  const pDist = Math.hypot(target.x - player.x, target.z - player.z);
+  const pProgress = player.cp * 1000 - pDist;
+  let place = 1;
+  rivals.forEach(r => {
+    if (r.finished) {
+      place++;
+    } else {
+      const rt = TRACK_POINTS[r.cp];
+      const rProgress = r.cp * 1000 - Math.hypot(rt.x - r.x, rt.z - r.z);
+      if (rProgress > pProgress) place++;
+    }
+  });
+  document.getElementById('rb-title').textContent = `POYGA O'RNI: ${place} / 4 • CHECKPOINT: ${player.cp + 1}/${TRACK_POINTS.length}`;
+
+  if (pDist < 12) {
+    if (player.cp < TRACK_POINTS.length - 1) {
+      player.cp++;
+      showToast(`Checkpoint ${player.cp}/${TRACK_POINTS.length} o'tildi!`);
+    } else {
+      finishRace(place);
+    }
+  }
+}
+
+function finishRace(place) {
+  mode = 'result';
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('touch-ui').classList.add('hidden');
+  document.getElementById('pc-hint').classList.add('hidden');
+  document.getElementById('result-screen').classList.remove('hidden');
+
+  let prize = 0;
+  if (place === 1) prize = 25000;
+  else if (place === 2) prize = 15000;
+  else if (place === 3) prize = 8000;
+
+  document.getElementById('res-place').textContent = `${place}-O'RIN! ${place <= 3 ? '🏆' : '😔'}`;
+  if (prize > 0) {
+    state.money += prize;
+    saveGame();
+    document.getElementById('res-desc').textContent = "Tabriklaymiz! Kuchli uchlikka kirdingiz va pul mukofoti oldingiz!";
+    document.getElementById('res-prize').textContent = `+$${prize.toLocaleString()}`;
+    document.getElementById('res-prize').style.color = '#00e676';
+  } else {
+    document.getElementById('res-desc').textContent = "Afsus! Faqat 1, 2 va 3-o'rinlarga pul mukofoti beriladi. Qayta urinib ko'ring!";
+    document.getElementById('res-prize').textContent = "$0";
+    document.getElementById('res-prize').style.color = '#ff1744';
+  }
+}
+
+// ==================== MINIMAP ====================
+function drawMinimap() {
+  const c = document.getElementById('minimap');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 126, 126);
+  ctx.save();
+  ctx.translate(63, 63);
+  ctx.rotate(player.angle);
+
+  const sc = 0.22;
+  ctx.fillStyle = '#334155';
+  ROADS.forEach(g => {
+    ctx.fillRect((g - player.x) * sc - 2.5, -200, 5, 400);
+    ctx.fillRect(-200, (g - player.z) * sc - 2.5, 400, 5);
+  });
+
+  if (mode === 'race') {
+    const t = TRACK_POINTS[player.cp];
+    ctx.fillStyle = '#00e676';
+    ctx.beginPath();
+    ctx.arc((t.x - player.x) * sc, (t.z - player.z) * sc, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#ff1744';
+    rivals.forEach(r => {
+      ctx.beginPath();
+      ctx.arc((r.x - player.x) * sc, (r.z - player.z) * sc, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  }
+  ctx.restore();
+
+  ctx.fillStyle = '#ffab00';
+  ctx.beginPath();
+  ctx.moveTo(63, 55); ctx.lineTo(57, 69); ctx.lineTo(69, 69);
+  ctx.closePath(); ctx.fill();
+}
+
+// ==================== EKRANLAR VA GARAJ ====================
+function showDrivingControls() {
+  const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.innerWidth < 850;
+  document.getElementById('touch-ui').classList.toggle('hidden', !isTouch);
+  document.getElementById('pc-hint').classList.toggle('hidden', isTouch);
+}
+
+function startRace() {
+  hideAllScreens();
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('race-banner').classList.remove('hidden');
+  showDrivingControls();
+
+  spawnPlayer();
+  player.x = 0; player.z = 0; player.vx = 0; player.vz = 0; player.angle = 0; player.cp = 0; player.driftCashAccum = 0;
+  setupRivals();
+  cpRing.visible = true; cpBeam.visible = true;
+  document.getElementById('h-money').textContent = `$${state.money.toLocaleString()}`;
+  document.getElementById('h-drift').textContent = `Balans: $${state.money.toLocaleString()} | Drift Pul: +$0`;
+  mode = 'race';
+  showToast("Poyga boshlandi! Drift qilib pul toping va 1-o'rinni oling!");
+}
+
+function startTraining() {
+  hideAllScreens();
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('race-banner').classList.add('hidden');
+  showDrivingControls();
+
+  spawnPlayer();
+  player.x = 0; player.z = 0; player.vx = 0; player.vz = 0; player.angle = 0; player.driftCashAccum = 0;
+  rivals.forEach(r => scene.remove(r.mesh));
+  rivals.length = 0;
+  cpRing.visible = false; cpBeam.visible = false;
+  document.getElementById('h-money').textContent = `$${state.money.toLocaleString()}`;
+  document.getElementById('h-drift').textContent = `Balans: $${state.money.toLocaleString()} | Drift Pul: +$0`;
+  mode = 'train';
+  showToast("Trenirovka: Drift qilib yangi mashina uchun pul yig'ing!");
+}
+
+function switchCamera() {
+  player.camMode = (player.camMode + 1) % 2;
+  showToast(player.camMode === 0 ? "Orqa tomondan kamera" : "Ichki salon kamerasi");
+}
+
+function hideAllScreens() {
+  ['menu-screen', 'garage-screen', 'result-screen', 'hud', 'touch-ui', 'pc-hint'].forEach(id => {
+    document.getElementById(id).classList.add('hidden');
+  });
+}
+
+function exitToMenu() {
+  mode = 'menu';
+  hideAllScreens();
+  document.getElementById('menu-screen').classList.remove('hidden');
+}
+
+const podium = new THREE.Group();
+podium.position.set(60, 0.2, 60);
+scene.add(podium);
+const disc = new THREE.Mesh(
+  new THREE.CylinderGeometry(4.8, 5.2, 0.25, 32),
+  new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 })
+);
+podium.add(disc);
+
+let prevModeBeforeGarage = 'menu';
+function openGarage() {
+  prevModeBeforeGarage = 'menu';
+  mode = 'garage';
+  garageIdx = state.selectedCar;
+  hideAllScreens();
+  document.getElementById('garage-screen').classList.remove('hidden');
+  renderGarage();
+}
+
+function openGarageFromHud() {
+  prevModeBeforeGarage = mode;
+  mode = 'garage';
+  garageIdx = state.selectedCar;
+  hideAllScreens();
+  document.getElementById('garage-screen').classList.remove('hidden');
+  renderGarage();
+}
+
+function openGarageFromResult() {
+  prevModeBeforeGarage = 'menu';
+  mode = 'garage';
+  garageIdx = state.selectedCar;
+  hideAllScreens();
+  document.getElementById('garage-screen').classList.remove('hidden');
+  renderGarage();
+}
+
+function closeGarage() {
+  if (garageMesh) { podium.remove(garageMesh); garageMesh = null; }
+  if (prevModeBeforeGarage === 'race') startRace();
+  else if (prevModeBeforeGarage === 'train') startTraining();
+  else exitToMenu();
+}
+
+function cycleGarage(dir) {
+  garageIdx = (garageIdx + dir + CARS.length) % CARS.length;
+  renderGarage();
+}
+
+function renderGarage() {
+  if (garageMesh) podium.remove(garageMesh);
+  const c = CARS[garageIdx];
+  garageMesh = createSupercarMesh(c);
+  garageMesh.position.y = 0.14;
+  podium.add(garageMesh);
+
+  document.getElementById('g-balance').textContent = `$${state.money.toLocaleString()}`;
+  document.getElementById('g-car-name').textContent = c.name;
+  document.getElementById('g-car-style').textContent = c.styleDesc;
+  document.getElementById('bar-spd').style.width = `${c.stats.spd}%`;
+  document.getElementById('bar-acc').style.width = `${c.stats.acc}%`;
+  document.getElementById('bar-drf').style.width = `${c.stats.drf}%`;
+
+  const owned = state.ownedCars.includes(garageIdx);
+  const active = state.selectedCar === garageIdx;
+  const btn = document.getElementById('g-buy-btn');
+
+  if (owned) {
+    document.getElementById('g-car-price').textContent = active ? 'TANLANGAN' : 'SOTIB OLINGAN';
+    btn.textContent = active ? 'FAOL MASHINA' : 'SHU MASHINANI TANLASH';
+    btn.className = 'btn';
+  } else {
+    document.getElementById('g-car-price').textContent = `$${c.price.toLocaleString()}`;
+    btn.textContent = `SOTIB OLISH ($${c.price.toLocaleString()})`;
+    btn.className = 'btn gold';
+  }
+}
+
+function garageAction() {
+  const c = CARS[garageIdx];
+  if (state.ownedCars.includes(garageIdx)) {
+    state.selectedCar = garageIdx;
+    saveGame();
+    showToast(`${c.name} tanlandi!`);
+    renderGarage();
+  } else if (state.money >= c.price) {
+    state.money -= c.price;
+    state.ownedCars.push(garageIdx);
+    state.selectedCar = garageIdx;
+    saveGame();
+    showToast(`Tabriklaymiz! ${c.name} sotib olindi!`);
+    renderGarage();
+  } else {
+    showToast("Pul yetarli emas! Drift qiling yoki poygada o'rin oling.", true);
+  }
+}
+
+// ==================== ASOSIY O'YIN SIKLI ====================
+buildCity();
+initRaceObjects();
+spawnPlayer();
+cpRing.visible = false; cpBeam.visible = false;
+
+let lastTime = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  updateSmokes(dt);
+
+  if (mode === 'race' || mode === 'train') {
+    updatePhysics(dt);
+    if (mode === 'race') updateRaceLoop();
+    drawMinimap();
+  } else if (mode === 'garage') {
+    if (garageMesh) garageMesh.rotation.y += 0.012;
+    camera.position.set(60 + Math.cos(now * 0.0005) * 6.8, 2.4, 60 + Math.sin(now * 0.0005) * 6.8);
+    camera.lookAt(60, 0.9, 60);
+  } else {
+    const t = now * 0.00025;
+    camera.position.set(Math.cos(t) * 80, 32, Math.sin(t) * 80);
+    camera.lookAt(0, 5, 0);
+  }
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (mode === 'race' || mode === 'train') showDrivingControls();
+});
+</script>
+</body>
+</html>
